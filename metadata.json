@@ -1,0 +1,6 @@
+{
+  "name": "Godown Stock Live",
+  "description": "Mobile-first PWA for live physical godown stock verification, barcode linking, and XLS/PDF stock reconciliation reports.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

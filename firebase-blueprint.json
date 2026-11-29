@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "ReportMeta": {
+      "title": "ReportMeta",
+      "description": "Metadata for the active synced godown stock report across all devices.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the godown owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Uploaded or loaded stock report file name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "loadedAt": {
+          "type": "string",
+          "description": "ISO timestamp when the report was loaded or merged.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "totalItems": {
+          "type": "number",
+          "description": "Total stock rows in the report."
+        },
+        "syncVersion": {
+          "type": "string",
+          "description": "Unique sync version token for the latest stock catalog batch.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["ownerId", "fileName", "loadedAt", "totalItems", "syncVersion", "updatedAt"]
+    },
+    "StockChunk": {
+      "title": "StockChunk",
+      "description": "Chunked array of up to 150 stock report items for fast cross-device Firestore sync.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the godown owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "chunkIndex": {
+          "type": "integer",
+          "description": "Zero-based index of this chunk."
+        },
+        "totalChunks": {
+          "type": "integer",
+          "description": "Total number of chunks for this syncVersion."
+        },
+        "syncVersion": {
+          "type": "string",
+          "description": "Sync batch version identifier.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "items": {
+          "type": "array",
+          "description": "Up to 150 StockItem records."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of chunk write."
+        }
+      },
+      "required": ["ownerId", "chunkIndex", "totalChunks", "syncVersion", "items", "updatedAt"]
+    },
+    "LiveEntry": {
+      "title": "LiveEntry",
+      "description": "Physical godown stock count and Packing/Box No (1-1000) for one product batch.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Catalog item ID.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "compositeKey": {
+          "type": "string",
+          "description": "Unique key combining Product Name, PKD/UPC, PKM, and Batch Code.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "boxNo": {
+          "type": "integer",
+          "description": "Packing or Box number between 1 and 1000."
+        },
+        "liveCase": {
+          "type": "integer",
+          "description": "Counted physical cases in godown."
+        },
+        "livePsc": {
+          "type": "integer",
+          "description": "Counted physical loose pieces in godown."
+        },
+        "liveUnits": {
+          "type": "integer",
+          "description": "Total physical units (liveCase * upc + livePsc)."
+        },
+        "clientUpdatedAt": {
+          "type": "string",
+          "description": "ISO timestamp when entry was saved.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of write."
+        }
+      },
+      "required": [
+        "ownerId",
+        "itemId",
+        "compositeKey",
+        "boxNo",
+        "liveCase",
+        "livePsc",
+        "liveUnits",
+        "clientUpdatedAt",
+        "updatedAt"
+      ]
+    },
+    "BarcodeMapping": {
+      "title": "BarcodeMapping",
+      "description": "Saved barcode code and compressed image mapped to a stock item.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "barcode": {
+          "type": "string",
+          "description": "Scanned or entered barcode value.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "itemId": {
+          "type": "string",
+          "description": "Linked stock item ID.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "sku7": {
+          "type": "string",
+          "description": "SKU7 code.",
+          "maxLength": 100
+        },
+        "basepackCode": {
+          "type": "string",
+          "description": "Basepack code.",
+          "maxLength": 100
+        },
+        "productName": {
+          "type": "string",
+          "description": "Product name.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "description": "Compressed JPEG data URL of the barcode.",
+          "maxLength": 200000
+        },
+        "savedAt": {
+          "type": "string",
+          "description": "ISO timestamp when barcode was saved.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of write."
+        }
+      },
+      "required": [
+        "ownerId",
+        "barcode",
+        "itemId",
+        "sku7",
+        "basepackCode",
+        "productName",
+        "imageDataUrl",
+        "savedAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/reportMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/ReportMeta" },
+      "description": "Active synced stock report metadata per user."
+    },
+    "/users/{userId}/stockChunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/StockChunk" },
+      "description": "Chunked stock items synced across all user devices."
+    },
+    "/users/{userId}/liveEntries/{entryDocId}": {
+      "schema": { "$ref": "#/entities/LiveEntry" },
+      "description": "Live godown physical stock counts and box numbers per item."
+    },
+    "/users/{userId}/barcodeMappings/{mappingDocId}": {
+      "schema": { "$ref": "#/entities/BarcodeMapping" },
+      "description": "Barcode mappings and compressed images synced across devices."
+    }
+  }
+}

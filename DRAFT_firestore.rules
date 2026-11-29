@@ -1,0 +1,136 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isOwner(userId) && isVerifiedUser();
+    }
+
+    function isValidReportMeta(data, userId) {
+      return data.keys().hasAll(['ownerId', 'fileName', 'loadedAt', 'totalItems', 'syncVersion', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fileName', 'loadedAt', 'totalItems', 'syncVersion', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.loadedAt is string && data.loadedAt.size() >= 1 && data.loadedAt.size() <= 64
+        && data.totalItems is number && data.totalItems >= 0 && data.totalItems <= 50000
+        && data.syncVersion is string && data.syncVersion.size() >= 1 && data.syncVersion.size() <= 100
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidStockChunk(data, userId) {
+      return data.keys().hasAll(['ownerId', 'chunkIndex', 'totalChunks', 'syncVersion', 'items', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'chunkIndex', 'totalChunks', 'syncVersion', 'items', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 500
+        && data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 500
+        && data.syncVersion is string && data.syncVersion.size() >= 1 && data.syncVersion.size() <= 100
+        && data.items is list && data.items.size() <= 150 && (data.items.size() == 0 || data.items[0] is map)
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidLiveEntry(data, userId) {
+      return data.keys().hasAll(['ownerId', 'itemId', 'compositeKey', 'boxNo', 'liveCase', 'livePsc', 'liveUnits', 'clientUpdatedAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'itemId', 'compositeKey', 'boxNo', 'liveCase', 'livePsc', 'liveUnits', 'clientUpdatedAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 300
+        && data.compositeKey is string && data.compositeKey.size() >= 1 && data.compositeKey.size() <= 500
+        && data.boxNo is int && data.boxNo >= 1 && data.boxNo <= 1000
+        && data.liveCase is int && data.liveCase >= 0 && data.liveCase <= 1000000
+        && data.livePsc is int && data.livePsc >= 0 && data.livePsc <= 1000000
+        && data.liveUnits is int && data.liveUnits >= 0 && data.liveUnits <= 10000000
+        && data.clientUpdatedAt is string && data.clientUpdatedAt.size() >= 1 && data.clientUpdatedAt.size() <= 64
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidBarcodeMapping(data, userId) {
+      return data.keys().hasAll(['ownerId', 'barcode', 'itemId', 'sku7', 'basepackCode', 'productName', 'imageDataUrl', 'savedAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'barcode', 'itemId', 'sku7', 'basepackCode', 'productName', 'imageDataUrl', 'savedAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.barcode is string && data.barcode.size() >= 1 && data.barcode.size() <= 200
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 300
+        && data.sku7 is string && data.sku7.size() <= 100
+        && data.basepackCode is string && data.basepackCode.size() <= 100
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 300
+        && data.imageDataUrl is string && data.imageDataUrl.size() <= 200000
+        && data.savedAt is string && data.savedAt.size() >= 1 && data.savedAt.size() <= 64
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    match /users/{userId}/reportMeta/{metaId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(metaId);
+      allow list: if isVerifiedOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(metaId)
+        && isValidReportMeta(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(metaId)
+        && isValidReportMeta(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'loadedAt', 'totalItems', 'syncVersion', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(metaId);
+    }
+
+    match /users/{userId}/stockChunks/{chunkId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chunkId);
+      allow list: if isVerifiedOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chunkId)
+        && isValidStockChunk(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chunkId)
+        && isValidStockChunk(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['chunkIndex', 'totalChunks', 'syncVersion', 'items', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(chunkId);
+    }
+
+    match /users/{userId}/liveEntries/{entryDocId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(entryDocId);
+      allow list: if isVerifiedOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(entryDocId)
+        && isValidLiveEntry(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(entryDocId)
+        && isValidLiveEntry(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['itemId', 'compositeKey', 'boxNo', 'liveCase', 'livePsc', 'liveUnits', 'clientUpdatedAt', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(entryDocId);
+    }
+
+    match /users/{userId}/barcodeMappings/{mappingDocId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(mappingDocId);
+      allow list: if isVerifiedOwner(userId) && isValidId(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(mappingDocId)
+        && isValidBarcodeMapping(incoming(), userId);
+      allow update: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(mappingDocId)
+        && isValidBarcodeMapping(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['barcode', 'itemId', 'sku7', 'basepackCode', 'productName', 'imageDataUrl', 'savedAt', 'updatedAt']);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(mappingDocId);
+    }
+  }
+}
