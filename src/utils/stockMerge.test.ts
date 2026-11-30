@@ -1,4 +1,5 @@
-import {describe, expect, test} from 'bun:test';
+import assert from 'node:assert/strict';
+import {describe, it} from 'node:test';
 import {ParsedStockReport, StockItem} from '../types/stock';
 import {mergeUploadedStockWithReport} from './stockMerge';
 
@@ -45,14 +46,14 @@ function makeReport(item: StockItem): ParsedStockReport {
 }
 
 describe('stock import unit replacement', () => {
-  test('matches product name, batch code, and PKM, then replaces units with uploaded value', () => {
+  it('matches product name, batch code, and PKM, then replaces units with uploaded value', () => {
     const current = makeReport(makeItem('existing-row', 8));
     const upload = makeReport(makeItem('uploaded-row', 21));
 
     const result = mergeUploadedStockWithReport(current, upload);
 
-    expect(result.updatedCount).toBe(1);
-    expect(result.addedCount).toBe(0);
-    expect(result.mergedReport.items[0]?.units).toBe(21);
+    assert.equal(result.updatedCount, 1);
+    assert.equal(result.addedCount, 0);
+    assert.equal(result.mergedReport.items[0]?.units, 21);
   });
 });
